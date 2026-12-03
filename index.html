@@ -140,6 +140,22 @@ canvas.card { width: 100%; max-width: 380px; height: auto; align-self: center; b
 .vsum .tot { font: 700 22px/1.1 var(--display); grid-column: 1 / -1; }
 .vsum h3 { grid-column: 1 / -1; margin: 10px 0 0; font: 700 15px var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
 .vsum b { text-align: right; }
+.vseg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; }
+.vseg button, .vsec button { min-height: 44px; }
+.vseg button { border: 0; border-radius: 0; background: var(--surface); color: var(--ink); }
+.vseg button + button { border-left: 1.5px solid var(--line); }
+.vseg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.vsec { display: flex; flex-wrap: wrap; gap: 8px; }
+.vsec button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #14110d; }
+.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pgrid button { text-align: left; padding: 10px; min-height: 58px; display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+.pgrid button small { color: var(--ink-soft); }
+.cl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.cl .wide { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.vpd { border-top: 1px solid var(--line); padding: 8px 0; }
+.vpd summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; }
+.vpd .body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 0; }
+.vpd .body .wide { grid-column: 1 / -1; }
 .vtl .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pinin { letter-spacing: .3em; font-size: 22px; text-align: center; }
 .nav button[aria-current="true"] { color: #14110d; background: var(--amber); }
@@ -355,49 +371,66 @@ body.insp #insp-login-wrap, body.insp #v-panel, body.insp #libwarn { display: no
 
   <!-- VENTAS -->
   <section id="tab-ventas" class="stack" hidden>
-    <div class="panel">
-      <h2>Nueva venta</h2>
-      <label>Producto<select id="vt-prod"></select></label>
-      <label id="vt-desc-w" hidden>Qué vendiste<input id="vt-desc" placeholder="Ej: soporte para auto" autocomplete="off"></label>
-      <div class="grid">
-        <label>Cantidad<input id="vt-qty" inputmode="decimal" value="1" autocomplete="off"></label>
-        <label>Precio unitario ($)<input id="vt-price" inputmode="numeric" autocomplete="off"></label>
+    <div class="vseg" id="vt-seg" role="group" aria-label="Ventas" hidden>
+      <button type="button" data-v="vender" aria-pressed="true">Vender</button>
+      <button type="button" data-v="resumen" aria-pressed="false">Resumen</button>
+      <button type="button" data-v="productos" aria-pressed="false">Productos y stock</button>
+    </div>
+    <div id="vw-vender" class="stack">
+      <div class="panel">
+        <h2>Nueva venta</h2>
+        <div id="vt-low" class="notice" hidden></div>
+        <div id="vt-secs" class="vsec"></div>
+        <input id="vt-search" type="search" placeholder="Buscar producto" autocomplete="off">
+        <div id="vt-grid" class="pgrid"></div>
+        <div id="vt-other" class="grid" hidden>
+          <label class="wide">Qué vendiste<input id="vt-desc" placeholder="Ej: soporte para auto" autocomplete="off"></label>
+          <label>Cantidad<input id="vt-oqty" inputmode="decimal" value="1" autocomplete="off"></label>
+          <label>Precio ($)<input id="vt-oprice" inputmode="numeric" autocomplete="off"></label>
+          <button id="vt-oadd" class="small wide">+ Agregar a la venta</button>
+        </div>
+        <div id="vt-cart" class="stack"></div>
+        <div class="grid">
+          <label>Cliente (opcional)<input id="vt-cli" autocomplete="off"></label>
+          <label>Pago<select id="vt-pay"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="mercadopago">Mercado Pago</option><option value="otro">Otro</option><option value="cuenta">A cuenta (debe)</option></select></label>
+        </div>
+        <p class="hint">Total de la venta: <b id="vt-total">$0</b></p>
+        <button id="vt-save" class="primary" disabled>Guardar venta</button>
+        <p class="hint" id="vt-miss" hidden>Falta crear las tablas de ventas en Supabase. Las ventas quedan guardadas en este teléfono hasta entonces.</p>
       </div>
-      <p class="hint" id="vt-disc"></p>
-      <button id="vt-add" class="small">+ Agregar a la venta</button>
-      <ul id="vt-cart" class="items"></ul>
-      <div class="grid">
-        <label>Cliente (opcional)<input id="vt-cli" autocomplete="off"></label>
-        <label>Pago<select id="vt-pay"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="mercadopago">Mercado Pago</option><option value="otro">Otro</option><option value="cuenta">A cuenta (debe)</option></select></label>
+      <div class="panel">
+        <h2>Ventas de hoy <span id="vt-today-n"></span></h2>
+        <div id="vt-sum" class="vsum"></div>
+        <div id="vt-list"></div>
       </div>
-      <p class="hint">Total de la venta: <b id="vt-total">$0</b></p>
-      <button id="vt-save" class="primary" disabled>Guardar venta</button>
-      <p class="hint" id="vt-miss" hidden>Falta crear las tablas de ventas en Supabase. Las ventas quedan guardadas en este teléfono hasta entonces.</p>
     </div>
-    <div class="panel">
-      <h2>Ventas de hoy <span id="vt-today-n"></span></h2>
-      <div id="vt-sum" class="vsum"></div>
-      <div id="vt-list"></div>
-    </div>
-    <div class="panel" id="vt-owner" hidden>
-      <h2>Resumen del mes</h2>
-      <label>Mes<input type="month" id="vt-month"></label>
-      <div id="vt-month-out" class="vsum"></div>
-    </div>
-    <div class="panel" id="vt-debtp" hidden>
-      <h2>Ventas a cuenta <span id="vt-debt-n"></span></h2>
-      <div id="vt-debts"></div>
-    </div>
-    <div class="panel" id="vt-prods" hidden>
-      <h2>Lista de productos</h2>
-      <p class="hint">Estos son los precios de lista. En cada venta podés cambiar el precio si hacés un descuento.</p>
-      <div id="vt-plist"></div>
-      <div class="grid">
-        <label>Producto nuevo<input id="vp-name" autocomplete="off"></label>
-        <label>Precio ($)<input id="vp-price" inputmode="numeric" autocomplete="off"></label>
+    <div id="vw-resumen" class="stack" hidden>
+      <div class="panel" id="vt-owner">
+        <h2>Resumen del mes</h2>
+        <label>Mes<input type="month" id="vt-month"></label>
+        <div id="vt-month-out" class="vsum"></div>
       </div>
-      <button id="vp-add" class="small">Agregar a la lista</button>
-      <button id="vp-seed" class="small">Traer precios de Service y Recarga</button>
+      <div class="panel" id="vt-debtp">
+        <h2>Ventas a cuenta <span id="vt-debt-n"></span></h2>
+        <div id="vt-debts"></div>
+      </div>
+    </div>
+    <div id="vw-productos" class="stack" hidden>
+      <div class="panel" id="vt-prods">
+        <h2>Productos y stock</h2>
+        <p class="hint">Cargá tus productos con su sección y precio. En cada venta podés cambiar el precio si hacés un descuento.</p>
+        <div class="grid">
+          <label class="wide">Producto nuevo<input id="vp-name" placeholder="Ej: Service x 5kg" autocomplete="off"></label>
+          <label>Sección<select id="vp-cat"></select></label>
+          <label>Precio ($)<input id="vp-price" inputmode="numeric" autocomplete="off"></label>
+          <label id="vp-newcat-w" class="wide" hidden>Nombre de la sección nueva<input id="vp-newcat" autocomplete="off"></label>
+          <label class="wide" style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="vp-ctrl" type="checkbox" style="width:auto"> Llevar stock de este producto</label>
+          <label id="vp-st-w" hidden>Stock que tenés hoy<input id="vp-stock" inputmode="decimal" autocomplete="off"></label>
+          <label id="vp-min-w" hidden>Avisarme cuando queden<input id="vp-min" inputmode="decimal" value="0" autocomplete="off"></label>
+        </div>
+        <button id="vp-add" class="primary">Agregar producto</button>
+        <div id="vt-plist"></div>
+      </div>
     </div>
   </section>
 
@@ -502,7 +535,7 @@ body.insp #insp-login-wrap, body.insp #v-panel, body.insp #libwarn { display: no
   <p id="login-err" class="err" role="alert"></p>
   <button id="login-go" class="primary">Entrar</button>
   <p class="hint">Usuarios del taller. Si sos cliente o inspector, escaneá el QR de la habilitación con la cámara del teléfono.</p>
-  <p class="hint">Versión 4.16</p>
+  <p class="hint">Versión 4.17</p>
 </div></div>
 <div id="pending" class="overlay" hidden><div class="box">
   <h2>Falta autorización</h2>
@@ -1254,7 +1287,7 @@ let clearArmed = false;
 $('btn-clear').onclick = () => {
   if (!clearArmed) { clearArmed = true; $('btn-clear').textContent = 'Tocá de nuevo para confirmar'; setTimeout(() => { clearArmed = false; $('btn-clear').textContent = 'Volver a bajar todo'; }, 4000); return; }
   if (outbox.length) { clearArmed = false; $('btn-clear').textContent = 'Volver a bajar todo'; toast('Hay cambios sin subir. Esperá a que se sincronicen.'); return; }
-  hist = []; saveHist(); pays = {}; savePays(); prev = []; savePrev(); vtas = []; prods = []; saveX(); lastPull = { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH }; lsSet('hab.lastpull', lastPull); clearArmed = false; $('btn-clear').textContent = 'Volver a bajar todo'; updateBadge(); syncNow(true);
+  hist = []; saveHist(); pays = {}; savePays(); prev = []; savePrev(); vtas = []; prods = []; smov = []; saveX(); lastPull = { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH, m: EPOCH }; lsSet('hab.lastpull', lastPull); clearArmed = false; $('btn-clear').textContent = 'Volver a bajar todo'; updateBadge(); syncNow(true);
 };
 fillSettings(); renderPinPanel();
 
@@ -1576,22 +1609,29 @@ $('pp-list').addEventListener('click', e => {
 /* ===== ventas ===== */
 let prods = lsGet('hab.prods', []);
 let vtas = lsGet('hab.vtas', []);
-let vtMissing = false, vtCart = [];
+let smov = lsGet('hab.smov', []);
+let vtMissing = false, vtCart = [], vtView = 'vender', vtSec = '';
 const XOPS = { xins: 1, xpatch: 1, xdel: 1 };
-const saveX = () => { lsSet('hab.prods', prods); lsSet('hab.vtas', vtas); };
+const saveX = () => { lsSet('hab.prods', prods); lsSet('hab.vtas', vtas); lsSet('hab.smov', smov); };
 const FORMA = { efectivo: 'Efectivo', transferencia: 'Transferencia', mercadopago: 'Mercado Pago', otro: 'Otro', '': 'A cuenta' };
 const vnum = v => { const n = Number(String(v == null ? '' : v).trim().replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
-const prodToRow = r => ({ id: r.id, nombre: r.name, precio: r.price, activo: !!r.active, created_at: new Date(r.created || Date.now()).toISOString() });
-const prodFromRow = x => ({ id: x.id, name: x.nombre, price: Number(x.precio), active: !!x.activo, created: Date.parse(x.created_at), sv: true });
+const prodToRow = r => ({ id: r.id, nombre: r.name, categoria: r.cat || 'Salón', precio: r.price, activo: !!r.active, stock_ctrl: !!r.ctrl, stock_min: r.min || 0, created_at: new Date(r.created || Date.now()).toISOString() });
+const prodFromRow = x => ({ id: x.id, name: x.nombre, cat: x.categoria || 'Salón', price: Number(x.precio), active: !!x.activo, ctrl: !!x.stock_ctrl, min: Number(x.stock_min || 0), created: Date.parse(x.created_at), sv: true });
+const movToRow = r => ({ id: r.id, producto_id: r.prodId, cantidad: r.qty, nota: r.note || null, created_at: new Date(r.created || Date.now()).toISOString() });
+const movFromRow = x => ({ id: x.id, prodId: x.producto_id, qty: Number(x.cantidad), note: x.nota || '', created: Date.parse(x.created_at), sv: true });
 const ventaToRow = r => ({ id: r.id, ticket: r.ticket, fecha: r.fecha, cliente: r.cliente || null, concepto: r.concepto, producto_id: r.prodId || null, cantidad: r.qty, precio_lista: r.list, precio: r.price, forma: r.forma || null, pagado: !!r.pagado, pagado_at: r.pagadoAt ? new Date(r.pagadoAt).toISOString() : null, vendedor: r.seller, vendedor_nombre: r.sellerName || null, anulada: !!r.anulada, created_at: new Date(r.created || Date.now()).toISOString() });
 const ventaFromRow = x => ({ id: x.id, ticket: x.ticket, fecha: x.fecha, cliente: x.cliente || '', concepto: x.concepto, prodId: x.producto_id || null, qty: Number(x.cantidad), list: Number(x.precio_lista), price: Number(x.precio), forma: x.forma || '', pagado: !!x.pagado, pagadoAt: x.pagado_at ? Date.parse(x.pagado_at) : null, seller: x.vendedor, sellerName: x.vendedor_nombre || '', anulada: !!x.anulada, created: Date.parse(x.created_at), sv: true });
-const XT = { productos: { arr: () => prods, set: a => { prods = a; }, to: prodToRow, from: prodFromRow }, ventas: { arr: () => vtas, set: a => { vtas = a; }, to: ventaToRow, from: ventaFromRow } };
+const XT = {
+  productos: { arr: () => prods, set: a => { prods = a; }, to: prodToRow, from: prodFromRow, k: 's' },
+  ventas: { arr: () => vtas, set: a => { vtas = a; }, to: ventaToRow, from: ventaFromRow, k: 'v' },
+  stock_mov: { arr: () => smov, set: a => { smov = a; }, to: movToRow, from: movFromRow, k: 'm' }
+};
 function xMerge(tb, x) { const T = XT[tb], a = T.arr(), k = a.findIndex(r => r.id === x.id); const r = T.from(x); if (k < 0) a.push(r); else if (!outbox.some(o => o.id === x.id)) a[k] = r; }
 function xPatch(tb, r, local) { Object.assign(r, local); const row = XT[tb].to(r); delete row.id; delete row.created_at; queue({ t: 'xpatch', tb, id: r.id, patch: row }); saveX(); }
 async function pullX() {
   try {
-    for (const tb of ['productos', 'ventas']) {
-      const k = tb === 'productos' ? 's' : 'v'; lastPull[k] = lastPull[k] || EPOCH; let okp = true;
+    for (const tb of ['productos', 'ventas', 'stock_mov']) {
+      const T = XT[tb], k = T.k; lastPull[k] = lastPull[k] || EPOCH; let okp = true;
       for (let guard = 0; guard < 40; guard++) {
         const { data, error } = await sb.from(tb).select('*').gt('updated_at', lastPull[k]).order('updated_at', { ascending: true }).limit(500);
         if (error) { okp = false; if (isMissingTbl(error)) vtMissing = true; break; }
@@ -1602,11 +1642,19 @@ async function pullX() {
       if (okp) {
         vtMissing = false;
         const ids = await sb.from(tb).select('id').limit(20000);
-        if (!ids.error && ids.data) { const have = new Set(ids.data.map(x => x.id)); const T = XT[tb]; T.set(T.arr().filter(r => !r.sv || have.has(r.id) || outbox.some(o => o.id === r.id))); }
+        if (!ids.error && ids.data) { const have = new Set(ids.data.map(x => x.id)); T.set(T.arr().filter(r => !r.sv || have.has(r.id) || outbox.some(o => o.id === r.id))); }
       }
     }
   } catch (e) { /* las ventas no frenan lo demás */ }
   saveX();
+}
+// una sola vez: se vacía la lista de prueba (solo lo cargado antes de esta versión)
+function vtWipeOld() {
+  if (!isDueno() || lsGet('hab.prodreset1', false)) return;
+  const cut = Date.parse('2026-12-03T21:20:00Z'), old = prods.filter(p => p.created < cut), ids = new Set(old.map(p => p.id));
+  outbox = outbox.filter(o => !(o.tb === 'productos' && ids.has(o.id)));
+  old.forEach(p => { if (p.sv) outbox.push({ t: 'xdel', tb: 'productos', id: p.id }); });
+  prods = prods.filter(p => !ids.has(p.id)); saveOutbox(); saveX(); lsSet('hab.prodreset1', true);
 }
 const vtMe = () => (profile && profile.id) || (session && session.user && session.user.id) || '';
 const vtDate = () => todayISO();
@@ -1614,42 +1662,62 @@ const vtTotalOf = rows => rows.reduce((a, r) => a + r.qty * r.price, 0);
 const vtHora = ms => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 const vtShort = iso => { const q = String(iso).split('-'); return q.length === 3 ? q[2] + '/' + q[1] : ''; };
 const vtVisible = () => vtas.filter(r => isDueno() || r.seller === vtMe());
-function vtRole() { const o = isDueno(); ['vt-owner', 'vt-debtp', 'vt-prods'].forEach(id => { $(id).hidden = !o; }); }
-function vtFillProducts() {
-  const sel = $('vt-prod'), cur = sel.value;
-  const list = prods.filter(p => p.active).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
-  sel.innerHTML = list.map(p => '<option value="' + p.id + '">' + ppEsc(p.name) + ' · ' + money(p.price) + '</option>').join('') + '<option value="">Otro (escribir)</option>';
-  if (cur && Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
-  vtOnProd(false);
+const vtStock = id => smov.filter(m => m.prodId === id).reduce((a, m) => a + m.qty, 0) - vtas.filter(r => r.prodId === id && !r.anulada).reduce((a, r) => a + r.qty, 0);
+const vtSections = () => { const s = ['Taller', 'Salón']; prods.forEach(p => { if (p.cat && s.indexOf(p.cat) < 0) s.push(p.cat); }); return s; };
+const vtNum = n => String(Math.round(n * 100) / 100).replace('.', ',');
+function vtRole() {
+  const o = isDueno(); $('vt-seg').hidden = !o;
+  if (!o) vtView = 'vender';
+  ['vender', 'resumen', 'productos'].forEach(v => { $('vw-' + v).hidden = vtView !== v || (v !== 'vender' && !o); });
+  document.querySelectorAll('#vt-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === vtView)));
 }
-function vtOnProd(setPrice) {
-  const id = $('vt-prod').value, pr = prods.find(p => p.id === id);
-  $('vt-desc-w').hidden = !!id;
-  if (setPrice !== false || !$('vt-price').value) $('vt-price').value = pr ? String(pr.price) : '';
-  vtDisc();
-}
-function vtDisc() {
-  const pr = prods.find(p => p.id === $('vt-prod').value), price = vnum($('vt-price').value);
-  $('vt-disc').textContent = pr && price > 0 && price < pr.price ? 'Descuento de ' + Math.round((1 - price / pr.price) * 100) + '% sobre el precio de lista (' + money(pr.price) + ').' : '';
-}
-function vtRenderCart() {
-  const ul = $('vt-cart'); ul.innerHTML = '';
-  vtCart.forEach((c, i) => {
-    const li = document.createElement('li');
-    li.innerHTML = '<div><b>' + ppEsc(c.concepto) + '</b><br><span class="hint">' + c.qty + ' × ' + money(c.price) + (c.price < c.list ? ' (lista ' + money(c.list) + ')' : '') + ' = ' + money(c.qty * c.price) + '</span></div>';
-    const b = document.createElement('button'); b.className = 'small'; b.textContent = 'Quitar'; b.onclick = () => { vtCart.splice(i, 1); vtRenderCart(); }; li.appendChild(b); ul.appendChild(li);
+/* --- vender --- */
+function vtRenderSecs() {
+  const box = $('vt-secs'), secs = vtSections(); box.innerHTML = '';
+  if (!vtSec || (secs.indexOf(vtSec) < 0 && vtSec !== '__otro')) vtSec = secs[0];
+  secs.concat(['__otro']).forEach(s => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = s === '__otro' ? 'Otro (escribir)' : s; b.setAttribute('aria-pressed', String(vtSec === s));
+    b.onclick = () => { vtSec = s; vtRenderSecs(); vtRenderGrid(); }; box.appendChild(b);
   });
-  $('vt-total').textContent = money(vtCart.reduce((a, c) => a + c.qty * c.price, 0));
-  $('vt-save').disabled = !vtCart.length;
 }
-function vtAddLine() {
-  const id = $('vt-prod').value, pr = prods.find(p => p.id === id), qty = vnum($('vt-qty').value), price = vnum($('vt-price').value);
-  const concepto = pr ? pr.name : $('vt-desc').value.trim();
+function vtRenderGrid() {
+  const g = $('vt-grid'), other = vtSec === '__otro'; g.innerHTML = ''; $('vt-other').hidden = !other; $('vt-search').hidden = other; g.hidden = other;
+  if (other) return;
+  const q = foldTxt($('vt-search').value);
+  const list = prods.filter(p => p.active && p.cat === vtSec && (!q || foldTxt(p.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+  if (!list.length) { g.innerHTML = '<p class="hint" style="grid-column:1/-1">' + (prods.length ? 'No hay productos en esta sección.' : 'Todavía no cargaste productos. Andá a «Productos y stock».') + '</p>'; return; }
+  list.forEach(p => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'small';
+    b.innerHTML = '<b>' + ppEsc(p.name) + '</b><small>' + money(p.price) + '</small>';
+    b.onclick = () => vtAddProd(p); g.appendChild(b);
+  });
+}
+function vtAddProd(p) {
+  const ex = vtCart.find(c => c.prodId === p.id);
+  if (ex) ex.qty += 1; else vtCart.push({ prodId: p.id, concepto: p.name, qty: 1, list: p.price, price: p.price });
+  if (isDueno() && p.ctrl) { const need = vtCart.find(c => c.prodId === p.id).qty; if (vtStock(p.id) < need) toast('Ojo: en stock figuran ' + vtNum(vtStock(p.id)) + ' de ' + p.name); }
+  vtRenderCart();
+}
+function vtCartTotals() { $('vt-total').textContent = money(vtCart.reduce((a, c) => a + c.qty * c.price, 0)); $('vt-save').disabled = !vtCart.length || !vtCart.every(c => c.qty > 0 && c.price > 0); }
+function vtRenderCart() {
+  const box = $('vt-cart'); box.innerHTML = '';
+  vtCart.forEach((c, i) => {
+    const el = document.createElement('div'); el.className = 'cl';
+    el.innerHTML = '<div class="wide"><b>' + ppEsc(c.concepto) + '</b><span class="hint" data-sub></span></div><label>Cantidad<input data-f="qty" inputmode="decimal" value="' + vtNum(c.qty) + '"></label><label>Precio ($)<input data-f="price" inputmode="numeric" value="' + c.price + '"></label>';
+    const sub = el.querySelector('[data-sub]');
+    const upd = () => { sub.textContent = money(c.qty * c.price) + (c.price < c.list ? ' · lista ' + money(c.list) + ' (' + Math.round((1 - c.price / c.list) * 100) + '% off)' : ''); vtCartTotals(); };
+    el.querySelectorAll('input').forEach(inp => { inp.oninput = () => { c[inp.dataset.f] = vnum(inp.value); upd(); }; });
+    const rm = document.createElement('button'); rm.className = 'small wide'; rm.style.gridColumn = '1 / -1'; rm.textContent = 'Quitar'; rm.onclick = () => { vtCart.splice(i, 1); vtRenderCart(); }; el.appendChild(rm);
+    box.appendChild(el); upd();
+  });
+  vtCartTotals();
+}
+function vtAddOther() {
+  const concepto = $('vt-desc').value.trim(), qty = vnum($('vt-oqty').value), price = vnum($('vt-oprice').value);
   if (!concepto) { toast('Escribí qué vendiste.'); return; }
   if (!(qty > 0)) { toast('Revisá la cantidad.'); return; }
   if (!(price > 0)) { toast('Poné el precio.'); return; }
-  vtCart.push({ prodId: pr ? pr.id : null, concepto, qty, list: pr ? pr.price : price, price });
-  $('vt-qty').value = '1'; $('vt-desc').value = ''; vtOnProd(true); vtRenderCart();
+  vtCart.push({ prodId: null, concepto, qty, list: price, price }); $('vt-desc').value = ''; $('vt-oqty').value = '1'; $('vt-oprice').value = ''; vtRenderCart();
 }
 function vtSave() {
   if (!vtCart.length) return;
@@ -1659,7 +1727,7 @@ function vtSave() {
     vtas.push(r); queue({ t: 'xins', tb: 'ventas', id: r.id });
   });
   saveX(); const tot = vtCart.reduce((a, c) => a + c.qty * c.price, 0);
-  vtCart = []; $('vt-cli').value = ''; $('vt-pay').value = 'efectivo'; vtRenderCart(); vtRender();
+  vtCart = []; $('vt-cli').value = ''; $('vt-pay').value = 'efectivo'; vtRender();
   toast('Venta guardada: ' + money(tot) + (forma === 'cuenta' ? ' (a cuenta)' : ''));
 }
 function vtTickets(rows) {
@@ -1674,6 +1742,11 @@ function vtCobrarUI(rows) {
   b.onclick = () => { rows.forEach(r => xPatch('ventas', r, { forma: s.value, pagado: true, pagadoAt: Date.now() })); vtRender(); toast('Cobrado'); };
   w.appendChild(s); w.appendChild(b); return w;
 }
+function vtRenderLow() {
+  const el = $('vt-low'); if (!isDueno()) { el.hidden = true; return; }
+  const low = prods.filter(p => p.active && p.ctrl && vtStock(p.id) <= p.min).map(p => p.name + ' (' + vtNum(vtStock(p.id)) + ')');
+  el.hidden = !low.length; el.textContent = low.length ? 'Poco stock: ' + low.join(', ') + '.' : '';
+}
 function vtRenderToday() {
   const hoy = vtDate(), rows = vtVisible().filter(r => r.fecha === hoy), tk = vtTickets(rows), box = $('vt-list'); box.innerHTML = '';
   const act = rows.filter(r => !r.anulada);
@@ -1682,10 +1755,10 @@ function vtRenderToday() {
   if (isDueno()) {
     const by = {}; act.forEach(r => { const k = r.pagado ? r.forma : ''; by[k] = (by[k] || 0) + r.qty * r.price; });
     const sel = {}; act.forEach(r => { const k = r.sellerName || 'Sin nombre'; sel[k] = (sel[k] || 0) + r.qty * r.price; });
-    const cobrosAntes = vtas.filter(r => !r.anulada && r.pagado && r.fecha < hoy && r.pagadoAt && new Date(r.pagadoAt).toISOString().slice(0, 10) >= hoy);
+    const cobrosAntes = vtas.filter(r => !r.anulada && r.pagado && r.fecha < hoy && r.pagadoAt && new Date(r.pagadoAt - 3 * 3600000).toISOString().slice(0, 10) >= hoy);
     let h = '<div class="tot">Vendido hoy: ' + money(vtTotalOf(act)) + '</div>';
     Object.keys(FORMA).forEach(k => { if (by[k]) h += '<span>' + FORMA[k] + (k === '' ? ' (todavía no cobrado)' : '') + '</span><b>' + money(by[k]) + '</b>'; });
-    if (Object.keys(sel).length > 1 || (Object.keys(sel)[0] && tk.length)) { h += '<h3>Por vendedor</h3>'; Object.keys(sel).forEach(k => { h += '<span>' + ppEsc(k) + '</span><b>' + money(sel[k]) + '</b>'; }); }
+    if (Object.keys(sel).length) { h += '<h3>Por vendedor</h3>'; Object.keys(sel).forEach(k => { h += '<span>' + ppEsc(k) + '</span><b>' + money(sel[k]) + '</b>'; }); }
     const desc = act.reduce((a, r) => a + Math.max(0, r.list - r.price) * r.qty, 0);
     if (desc > 0) h += '<span><small>Descuentos de hoy</small></span><b><small>' + money(desc) + '</small></b>';
     if (cobrosAntes.length) h += '<span><small>Deudas cobradas hoy (de otros días)</small></span><b><small>' + money(vtTotalOf(cobrosAntes)) + '</small></b>';
@@ -1694,20 +1767,21 @@ function vtRenderToday() {
   if (!tk.length) { box.innerHTML = '<p class="hint">Todavía no hay ventas hoy.</p>'; return; }
   tk.forEach(g => {
     const el = document.createElement('div'); el.className = 'vtl'; const anul = g.rows.every(r => r.anulada), r0 = g.rows[0];
-    const lines = g.rows.map(r => ppEsc(r.concepto) + ' ' + r.qty + ' × ' + money(r.price) + (r.price < r.list ? ' <small>(lista ' + money(r.list) + ')</small>' : '')).join('<br>');
+    const lines = g.rows.map(r => ppEsc(r.concepto) + ' ' + vtNum(r.qty) + ' × ' + money(r.price) + (r.price < r.list ? ' <small>(lista ' + money(r.list) + ')</small>' : '')).join('<br>');
     const pagado = g.rows.every(r => r.pagado);
     el.innerHTML = '<div class="top"><span>' + vtHora(g.created) + (r0.cliente ? ' · ' + ppEsc(r0.cliente) : '') + (isDueno() && r0.sellerName ? ' · <small>' + ppEsc(r0.sellerName) + '</small>' : '') + '</span><b>' + (anul ? '<s>' + money(vtTotalOf(g.rows)) + '</s>' : money(vtTotalOf(g.rows))) + '</b></div><div>' + (anul ? '<s>' + lines + '</s>' : lines) + '</div>';
     const a = document.createElement('div'); a.className = 'acts';
     const chip = document.createElement('span'); chip.className = 'chip ' + (anul ? 'vencida' : pagado ? 'vigente' : 'porvencer'); chip.textContent = anul ? 'Anulada' : pagado ? (FORMA[r0.forma] || 'Pagado') : 'A cuenta'; a.appendChild(chip);
     if (isDueno()) {
       const b = document.createElement('button'); b.className = 'small'; b.textContent = anul ? 'Reactivar' : 'Anular';
-      b.onclick = () => { if (!anul && !confirm('¿Anular esta venta? Queda registrada pero no suma.')) return; g.rows.forEach(r => xPatch('ventas', r, { anulada: !anul })); vtRender(); }; a.appendChild(b);
+      b.onclick = () => { if (!anul && !confirm('¿Anular esta venta? Queda registrada pero no suma ni descuenta stock.')) return; g.rows.forEach(r => xPatch('ventas', r, { anulada: !anul })); vtRender(); }; a.appendChild(b);
     }
     el.appendChild(a);
     if (isDueno() && !anul && !pagado) el.appendChild(vtCobrarUI(g.rows.filter(r => !r.pagado)));
     box.appendChild(el);
   });
 }
+/* --- resumen --- */
 function vtRenderOwner() {
   if (!isDueno()) return;
   const mi = $('vt-month'); if (!mi.value) mi.value = vtDate().slice(0, 7);
@@ -1715,54 +1789,86 @@ function vtRenderOwner() {
   const grp = (fn, val) => { const m = {}; rows.forEach(r => { const k = fn(r); m[k] = (m[k] || 0) + val(r); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
   let h = '<div class="tot">Vendido en el mes: ' + money(vtTotalOf(rows)) + '</div><span>Ventas (tickets)</span><b>' + new Set(rows.map(r => r.ticket)).size + '</b>';
   const desc = rows.reduce((a, r) => a + Math.max(0, r.list - r.price) * r.qty, 0); if (desc > 0) h += '<span>Descuentos dados</span><b>' + money(desc) + '</b>';
+  const cat = r => { const p = prods.find(x => x.id === r.prodId); return p ? p.cat : 'Otros'; };
+  h += '<h3>Por sección</h3>'; grp(cat, r => r.qty * r.price).forEach(([k, v]) => { h += '<span>' + ppEsc(k) + '</span><b>' + money(v) + '</b>'; });
   h += '<h3>Por forma de pago</h3>'; grp(r => (r.pagado ? FORMA[r.forma] || 'Otro' : 'A cuenta'), r => r.qty * r.price).forEach(([k, v]) => { h += '<span>' + ppEsc(k) + '</span><b>' + money(v) + '</b>'; });
   h += '<h3>Por producto</h3>'; grp(r => r.concepto, r => r.qty * r.price).forEach(([k, v]) => { h += '<span>' + ppEsc(k) + '</span><b>' + money(v) + '</b>'; });
   h += '<h3>Por vendedor</h3>'; grp(r => r.sellerName || 'Sin nombre', r => r.qty * r.price).forEach(([k, v]) => { h += '<span>' + ppEsc(k) + '</span><b>' + money(v) + '</b>'; });
   out.innerHTML = rows.length ? h : '<p class="hint" style="grid-column:1/-1">No hay ventas en ese mes.</p>';
-  // deudas
   const deb = vtas.filter(r => !r.anulada && !r.pagado), box = $('vt-debts'); box.innerHTML = '';
   const tk = vtTickets(deb); $('vt-debt-n').textContent = tk.length ? '· ' + money(vtTotalOf(deb)) : '';
   if (!tk.length) box.innerHTML = '<p class="hint">Nadie debe nada.</p>';
   tk.forEach(g => {
     const el = document.createElement('div'), r0 = g.rows[0]; el.className = 'vtl';
-    el.innerHTML = '<div class="top"><span><b>' + ppEsc(r0.cliente || 'Sin nombre') + '</b> · <small>' + vtShort(r0.fecha) + '</small></span><b>' + money(vtTotalOf(g.rows)) + '</b></div><div>' + g.rows.map(r => ppEsc(r.concepto) + ' ' + r.qty + ' × ' + money(r.price)).join('<br>') + '</div>';
+    el.innerHTML = '<div class="top"><span><b>' + ppEsc(r0.cliente || 'Sin nombre') + '</b> · <small>' + vtShort(r0.fecha) + '</small></span><b>' + money(vtTotalOf(g.rows)) + '</b></div><div>' + g.rows.map(r => ppEsc(r.concepto) + ' ' + vtNum(r.qty) + ' × ' + money(r.price)).join('<br>') + '</div>';
     el.appendChild(vtCobrarUI(g.rows)); box.appendChild(el);
   });
 }
+/* --- productos y stock --- */
+function vtFillCats(sel, cur) {
+  sel.innerHTML = vtSections().map(s => '<option value="' + ppEsc(s) + '">' + ppEsc(s) + '</option>').join('') + '<option value="__nueva">+ Nueva sección…</option>';
+  if (cur && Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
+}
+function vtAddMov(p, qty, note) { const m = { id: uuid(), prodId: p.id, qty, note, created: Date.now(), sv: false }; smov.push(m); queue({ t: 'xins', tb: 'stock_mov', id: m.id }); saveX(); }
+function vtAddProduct(name, cat, price, ctrl, stock, min) {
+  name = String(name || '').trim(); if (!name) { toast('Escribí el nombre del producto.'); return false; }
+  if (prods.some(p => foldTxt(p.name) === foldTxt(name))) { toast('Ya tenés un producto llamado «' + name + '» (se ignoran tildes y mayúsculas). Cambiale el nombre o editá el que ya está.'); return false; }
+  const r = { id: uuid(), name, cat: cat || 'Salón', price: vnum(price), active: true, ctrl: !!ctrl, min: vnum(min), created: Date.now(), sv: false };
+  prods.push(r); queue({ t: 'xins', tb: 'productos', id: r.id });
+  if (ctrl && vnum(stock) !== 0) vtAddMov(r, vnum(stock), 'Stock inicial'); saveX(); return true;
+}
 function vtRenderProds() {
   if (!isDueno()) return;
+  vtFillCats($('vp-cat'), $('vp-cat').value || 'Taller');
   const box = $('vt-plist'); box.innerHTML = '';
-  const all = prods.slice().sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
-  if (!all.length) box.innerHTML = '<p class="hint">Todavía no cargaste productos.</p>';
-  all.forEach(p => {
-    const el = document.createElement('div'); el.className = 'vtl';
-    el.innerHTML = '<div class="top"><span>' + (p.active ? '' : '<s>') + ppEsc(p.name) + (p.active ? '' : '</s> <small>(oculto)</small>') + '</span></div>';
-    const a = document.createElement('div'); a.className = 'acts';
-    const inp = document.createElement('input'); inp.inputMode = 'numeric'; inp.value = String(p.price); inp.style.maxWidth = '120px';
-    inp.onchange = () => { const v = vnum(inp.value); if (!(v >= 0)) { inp.value = String(p.price); return; } xPatch('productos', p, { price: v }); vtFillProducts(); toast('Precio actualizado'); };
-    const b = document.createElement('button'); b.className = 'small'; b.textContent = p.active ? 'Ocultar' : 'Mostrar'; b.onclick = () => { xPatch('productos', p, { active: !p.active }); vtRender(); };
-    a.appendChild(inp); a.appendChild(b); el.appendChild(a); box.appendChild(el);
+  if (!prods.length) { box.innerHTML = '<p class="hint">Todavía no cargaste productos.</p>'; return; }
+  vtSections().forEach(sec => {
+    const list = prods.filter(p => p.cat === sec).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })); if (!list.length) return;
+    const h = document.createElement('h3'); h.textContent = sec; h.style.cssText = 'margin:14px 0 2px;font:700 15px var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft)'; box.appendChild(h);
+    list.forEach(p => {
+      const d = document.createElement('details'); d.className = 'vpd';
+      const st = p.ctrl ? vtStock(p.id) : null, low = p.ctrl && st <= p.min;
+      d.innerHTML = '<summary><span>' + (p.active ? '' : '<s>') + ppEsc(p.name) + (p.active ? '' : '</s>') + ' · ' + money(p.price) + '</span><span>' + (p.ctrl ? '<span class="chip ' + (low ? 'porvencer' : 'vigente') + '">Stock ' + vtNum(st) + '</span>' : '') + '</span></summary><div class="body"></div>';
+      const body = d.querySelector('.body');
+      const mk = (label, el, wide) => { const l = document.createElement('label'); l.textContent = label; if (wide) l.className = 'wide'; l.appendChild(el); body.appendChild(l); return el; };
+      const iname = document.createElement('input'); iname.value = p.name; mk('Nombre', iname, true).onchange = () => { const v = iname.value.trim(); if (!v || prods.some(x => x !== p && foldTxt(x.name) === foldTxt(v))) { toast('Ese nombre ya existe o está vacío.'); iname.value = p.name; return; } xPatch('productos', p, { name: v }); vtRender(); };
+      const iprice = document.createElement('input'); iprice.inputMode = 'numeric'; iprice.value = String(p.price); mk('Precio ($)', iprice).onchange = () => { const v = vnum(iprice.value); if (!(v >= 0)) { iprice.value = String(p.price); return; } xPatch('productos', p, { price: v }); vtRender(); };
+      const icat = document.createElement('select'); vtFillCats(icat, p.cat); mk('Sección', icat).onchange = () => { let v = icat.value; if (v === '__nueva') { v = (prompt('Nombre de la sección nueva:') || '').trim(); if (!v) { icat.value = p.cat; return; } } xPatch('productos', p, { cat: v }); vtRender(); };
+      const ctrl = document.createElement('input'); ctrl.type = 'checkbox'; ctrl.checked = p.ctrl; ctrl.style.width = 'auto'; mk('Llevar stock', ctrl).onchange = () => { xPatch('productos', p, { ctrl: ctrl.checked }); vtRender(); };
+      if (p.ctrl) {
+        const imin = document.createElement('input'); imin.inputMode = 'decimal'; imin.value = vtNum(p.min); mk('Avisarme cuando queden', imin).onchange = () => { xPatch('productos', p, { min: vnum(imin.value) }); vtRender(); };
+        const a = document.createElement('div'); a.className = 'acts wide'; a.style.gridColumn = '1 / -1';
+        const bi = document.createElement('button'); bi.className = 'small'; bi.textContent = '+ Ingreso de mercadería'; bi.onclick = () => { const n = vnum(prompt('¿Cuántas unidades entraron?') || ''); if (n > 0) { vtAddMov(p, n, 'Ingreso'); vtRender(); toast('Stock actualizado'); } };
+        const ba = document.createElement('button'); ba.className = 'small'; ba.textContent = 'Corregir stock (contado)'; ba.onclick = () => { const r = prompt('¿Cuántas unidades hay realmente ahora? (hoy figuran ' + vtNum(vtStock(p.id)) + ')'); if (r === null || r.trim() === '') return; const dif = vnum(r) - vtStock(p.id); if (dif !== 0) { vtAddMov(p, dif, 'Corrección de stock'); vtRender(); toast('Stock corregido'); } };
+        a.appendChild(bi); a.appendChild(ba); body.appendChild(a);
+      }
+      const a2 = document.createElement('div'); a2.className = 'acts wide'; a2.style.gridColumn = '1 / -1';
+      const bh = document.createElement('button'); bh.className = 'small'; bh.textContent = p.active ? 'Ocultar de las ventas' : 'Mostrar en las ventas'; bh.onclick = () => { xPatch('productos', p, { active: !p.active }); vtRender(); };
+      const bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = 'Borrar producto'; bd.onclick = () => { if (!confirm('¿Borrar «' + p.name + '»? Las ventas que ya hiciste con él quedan registradas.')) return; prods = prods.filter(x => x !== p); smov = smov.filter(m => m.prodId !== p.id); outbox = outbox.filter(o => o.id !== p.id); if (p.sv) queue({ t: 'xdel', tb: 'productos', id: p.id }); else saveOutbox(); saveX(); vtRender(); };
+      a2.appendChild(bh); a2.appendChild(bd); body.appendChild(a2);
+      box.appendChild(d);
+    });
   });
 }
-function vtAddProduct(name, price) {
-  name = String(name || '').trim(); if (!name) { toast('Escribí el nombre del producto.'); return false; }
-  if (prods.some(p => foldTxt(p.name) === foldTxt(name))) return false;
-  const r = { id: uuid(), name, price: vnum(price), active: true, created: Date.now(), sv: false }; prods.push(r); queue({ t: 'xins', tb: 'productos', id: r.id }); saveX(); return true;
-}
 function vtRender() {
-  vtRole(); $('vt-miss').hidden = !vtMissing;
-  vtFillProducts(); vtRenderCart(); vtRenderToday(); vtRenderOwner(); vtRenderProds();
+  vtWipeOld(); vtRole(); $('vt-miss').hidden = !vtMissing;
+  if (vtView === 'vender') { vtRenderLow(); vtRenderSecs(); vtRenderGrid(); vtRenderCart(); vtRenderToday(); }
+  else if (vtView === 'resumen') vtRenderOwner();
+  else vtRenderProds();
 }
-$('vt-prod').onchange = () => vtOnProd(true);
-$('vt-price').oninput = vtDisc;
-$('vt-add').onclick = vtAddLine;
+document.querySelectorAll('#vt-seg button').forEach(b => { b.onclick = () => { vtView = b.dataset.v; vtRender(); window.scrollTo(0, 0); }; });
+$('vt-search').oninput = vtRenderGrid;
+$('vt-oadd').onclick = vtAddOther;
 $('vt-save').onclick = vtSave;
 $('vt-month').onchange = vtRenderOwner;
-$('vp-add').onclick = () => { if (vtAddProduct($('vp-name').value, $('vp-price').value)) { $('vp-name').value = ''; $('vp-price').value = ''; vtRender(); toast('Producto agregado'); } };
-$('vp-seed').onclick = () => {
-  let n = 0;
-  (settings.prices || []).forEach(p => { const kg = p.kg; if (p.servi > 0 && vtAddProduct('Service ' + kg + ' kg', p.servi)) n++; if (p.recarga > 0 && vtAddProduct('Recarga ' + kg + ' kg', p.recarga)) n++; });
-  vtRender(); toast(n ? n + ' productos agregados' : 'Ya estaban todos en la lista');
+$('vp-cat').onchange = () => { $('vp-newcat-w').hidden = $('vp-cat').value !== '__nueva'; };
+$('vp-ctrl').onchange = () => { $('vp-st-w').hidden = $('vp-min-w').hidden = !$('vp-ctrl').checked; };
+$('vp-add').onclick = () => {
+  let cat = $('vp-cat').value; if (cat === '__nueva') { cat = $('vp-newcat').value.trim(); if (!cat) { toast('Escribí el nombre de la sección.'); return; } }
+  if (vtAddProduct($('vp-name').value, cat, $('vp-price').value, $('vp-ctrl').checked, $('vp-stock').value, $('vp-min').value)) {
+    ['vp-name', 'vp-price', 'vp-stock', 'vp-newcat'].forEach(i => { $(i).value = ''; }); $('vp-min').value = '0'; $('vp-ctrl').checked = false; $('vp-st-w').hidden = $('vp-min-w').hidden = true; $('vp-newcat-w').hidden = true;
+    vtRender(); $('vp-cat').value = cat; toast('Producto agregado');
+  }
 };
 
 /* ===== cobros: cupón de pago con Mercado Pago ===== */
@@ -1893,7 +1999,7 @@ const SB_KEY = 'sb_publishable_5WypKLBR7EaVznvKzhqdvw_nsyLH1H2';
 const EPOCH = '1970-01-01T00:00:00Z';
 let sb = null, session = null, profile = lsGet('hab.profile', null);
 let outbox = lsGet('hab.outbox', []);
-let lastPull = lsGet('hab.lastpull', { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH });
+let lastPull = lsGet('hab.lastpull', { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH, m: EPOCH });
 let syncing = false, syncState = 'idle';
 const isDueno = () => !!(profile && profile.rol === 'dueno');
 const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s || '');
@@ -2105,7 +2211,7 @@ async function logout() {
   try { if (sb) await withTimeout(sb.auth.signOut(), 4000); } catch (e) { /* se limpia igual */ }
   try { Object.keys(localStorage).filter(k => k.indexOf('sb-') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* sin almacenamiento */ }
   session = null; profile = null; lsSet('hab.profile', null);
-  hist = []; pays = {}; prev = []; savePrev(); vtas = []; prods = []; saveX(); saveHist(); savePays(); lastPull = { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH }; lsSet('hab.lastpull', lastPull); lsSet('hab.migrated', false);
+  hist = []; pays = {}; prev = []; savePrev(); vtas = []; prods = []; smov = []; saveX(); saveHist(); savePays(); lastPull = { h: EPOCH, p: EPOCH, c: EPOCH, s: EPOCH, v: EPOCH, m: EPOCH }; lsSet('hab.lastpull', lastPull); lsSet('hab.migrated', false);
   $('statusbar').hidden = true; show('nueva'); showLogin('');
 }
 $('logout').onclick = e => { e.preventDefault(); logout(); };
