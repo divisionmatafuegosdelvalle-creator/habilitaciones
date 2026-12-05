@@ -330,10 +330,11 @@ body.insp #insp-login-wrap, body.insp #v-panel, body.insp #libwarn { display: no
         <label>El mes que anotás es
           <select id="pp-mode"><option value="vino">Cuando vino</option><option value="vence">Cuando vence</option></select>
         </label>
-        <label>Dictá o escribí
-          <textarea id="pp-in" class="dictbox" placeholder="Juan Pérez 387 555 1234 noviembre 2025 número 4521 marca alba 5 kilos" autocomplete="off" spellcheck="false"></textarea>
+        <button id="pp-mic" type="button" class="primary" style="min-height:64px;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">🎤 Mantené apretado y hablá</button>
+        <p class="hint" id="pp-mic-st">Decí nombre, teléfono y mes. Decí «siguiente» para otro cliente y «guardar» al final para que se guarde solo.</p>
+        <label>O escribí acá
+          <textarea id="pp-in" class="dictbox" placeholder="Juan Pérez 387 555 1234 noviembre 2025" autocomplete="off" spellcheck="false"></textarea>
         </label>
-        <p class="hint">Decí nombre, teléfono y mes. Si querés distinguir los matafuegos, sumá «número», «marca», «tipo» y «kilos». Para varios, decí «nueva línea» entre uno y otro.</p>
         <div id="pp-rows" class="stack"></div>
         <button id="pp-save" class="primary" disabled>Guardar</button>
         <p class="hint" id="pp-miss" hidden>Falta crear la tabla de clientes del papel en Supabase. Los datos quedan guardados en este teléfono hasta entonces.</p>
@@ -535,7 +536,7 @@ body.insp #insp-login-wrap, body.insp #v-panel, body.insp #libwarn { display: no
   <p id="login-err" class="err" role="alert"></p>
   <button id="login-go" class="primary">Entrar</button>
   <p class="hint">Usuarios del taller. Si sos cliente o inspector, escaneá el QR de la habilitación con la cámara del teléfono.</p>
-  <p class="hint">Versión 4.17</p>
+  <p class="hint">Versión 4.18</p>
 </div></div>
 <div id="pending" class="overlay" hidden><div class="box">
   <h2>Falta autorización</h2>
@@ -1432,15 +1433,7 @@ const ppEntries = (function () {
 function ppParse(text) {
   const now = new Date(), out = [];
   String(text || '').replace(/(nueva l[ií]nea|nuevo rengl[oó]n|siguiente cliente|siguiente)/gi, '\n').split(/[\n;]+/).forEach(line => {
-    let s = line; if (!s.trim()) return;
-    const x = { number: '', cap: '', brand: '', type: '' };
-    let m = s.match(/(?:n[uú]mero|n[°º]|nro\.?)\s*([A-Za-z]*\d[A-Za-z0-9-]*)/i);
-    if (m && m[1].replace(/\D/g, '').length < 7) { x.number = m[1]; s = s.replace(m[0], ' '); }
-    m = s.match(/(\d+(?:[.,]\d+)?)\s*(?:kilos?|kgs?)\b/i);
-    if (m) { x.cap = normCap(m[1].replace(',', '.') + ' kg'); s = s.replace(m[0], ' '); }
-    m = s.match(/marca\s+([^\s,.;]+)/i); if (m) { x.brand = nameCase(m[1]); s = s.replace(m[0], ' '); }
-    m = s.match(/tipo\s+([^\s,.;]+)/i); if (m) { x.type = m[1].toUpperCase(); s = s.replace(m[0], ' '); }
-    const e = ppEntries(s, now); if (e) out.push(Object.assign(e, x));
+    const e = ppEntries(line, now); if (e) out.push(Object.assign(e, { number: '', cap: '', brand: '', type: '' }));
   });
   return out;
 }
@@ -1448,7 +1441,7 @@ let ppRows = [], ppMode = lsGet('hab.ppmode', 'vino') === 'vence' ? 'vence' : 'v
 const ppVenc = r => !okYm(r.mes) ? '' : (ppMode === 'vino' && !r.edit ? idxYm(ymIdx(r.mes) + 12) : r.mes);
 function ppMatch(r) {
   const v = ppVenc(r), k = ppKey({ phone: r.tel, owner: r.nombre });
-  return prev.find(p => p.id !== r.edit && ppKey(p) === k && p.venc === v && ppNum(p.number) === ppNum(r.number) && foldTxt(p.cap) === foldTxt(r.cap) && foldTxt(p.brand) === foldTxt(r.brand)) || null;
+  return prev.find(p => p.id !== r.edit && ppKey(p) === k && p.venc === v) || null;
 }
 function ppRowNote(r) {
   const out = [];
@@ -1457,22 +1450,17 @@ function ppRowNote(r) {
   if (!r.tel) out.push('Sin teléfono: lo podés completar después.');
   if (r.mesAuto) out.push('No dijiste el mes: puse el actual. Corregilo si hace falta.');
   if (okYm(r.mes)) out.push('Vence ' + ppTag(ppVenc(r)) + (r.edit ? ' (estás editando: el mes es el de vencimiento).' : '.'));
-  if (!r.edit) out.push(ppMatch(r) ? 'Ya está cargado igual: se actualiza, no se duplica.' : 'Matafuego nuevo.');
+  if (!r.edit) if (!r.edit) out.push(ppMatch(r) ? 'Ya está cargado ese cliente en ese mes: se actualiza, no se duplica.' : 'Cliente nuevo.');
   return out.join(' ');
 }
 function ppRowsValid() { return ppRows.length && ppRows.every(r => String(r.nombre || '').trim() && okYm(r.mes)); }
 function ppRenderRows() {
   const box = $('pp-rows');
   box.innerHTML = ppRows.map((r, i) => '<div class="pprow">' +
-    '<label class="wide">Nombre<input data-i="' + i + '" data-f="nombre" value="' + ppEsc(r.nombre) + '" autocomplete="off"></label>' +
+    '<label class="wide">Nombre y apellido<input data-i="' + i + '" data-f="nombre" value="' + ppEsc(r.nombre) + '" autocomplete="off"></label>' +
     '<label>Teléfono<input data-i="' + i + '" data-f="tel" type="tel" inputmode="tel" value="' + ppEsc(r.tel) + '" autocomplete="off"></label>' +
     '<label>' + (r.edit || ppMode === 'vence' ? 'Mes de vencimiento' : 'Mes en que vino') + '<input data-i="' + i + '" data-f="mes" type="month" value="' + ppEsc(r.mes) + '"></label>' +
-    '<label>N° de matafuego<input data-i="' + i + '" data-f="number" value="' + ppEsc(r.number) + '" autocomplete="off"></label>' +
-    '<label>Kilos<input data-i="' + i + '" data-f="cap" value="' + ppEsc(r.cap) + '" autocomplete="off"></label>' +
-    '<label>Marca<input data-i="' + i + '" data-f="brand" value="' + ppEsc(r.brand) + '" autocomplete="off"></label>' +
-    '<label>Tipo<input data-i="' + i + '" data-f="type" value="' + ppEsc(r.type) + '" autocomplete="off"></label>' +
     '<p id="ppn-' + i + '">' + ppEsc(ppRowNote(r)) + '</p>' +
-    '<button type="button" class="small wide" data-act="otro" data-i="' + i + '">+ Otro matafuego de este cliente</button>' +
     '<button type="button" class="small wide danger" data-act="quitar" data-i="' + i + '">Quitar</button></div>').join('');
   ppRenderSave();
 }
@@ -1550,7 +1538,7 @@ function ppRenderList() {
     const chipTxt = allRen ? 'Ya recargó' : di < 0 ? 'Vencido ' + ppTag(g.venc) : di === 0 ? 'Vence este mes' : 'Vence ' + ppTag(g.venc);
     const el = document.createElement('div'); el.className = 'ppgrp';
     const sh = d => { const q = String(d).split('-'); return q.length === 3 ? q[2] + '/' + q[1] : ''; };
-    const lis = g.rows.map(r => '<li>' + ppEsc([r.number ? 'N° ' + r.number : 'Sin número', r.cap, r.brand, r.type].filter(Boolean).join(' · ')) + (r.n > 0 ? ' · ' + r.n + '.º aviso' + (r.avisado ? ' el ' + sh(r.avisado) : '') : '') + (ppRenewed(r) ? ' · recargó' : '') + ' <a href="#" data-act="edit" data-id="' + r.id + '">editar</a>' + (isDueno() ? ' · <a href="#" data-act="del" data-id="' + r.id + '">borrar</a>' : '') + '</li>').join('');
+    const lis = g.rows.map(r => '<li>' + ppEsc((r.number || r.cap || r.brand || r.type) ? [r.number ? 'N° ' + r.number : 'Sin número', r.cap, r.brand, r.type].filter(Boolean).join(' · ') : 'Matafuego') + (r.n > 0 ? ' · ' + r.n + '.º aviso' + (r.avisado ? ' el ' + sh(r.avisado) : '') : '') + (ppRenewed(r) ? ' · recargó' : '') + ' <a href="#" data-act="edit" data-id="' + r.id + '">editar</a>' + (isDueno() ? ' · <a href="#" data-act="del" data-id="' + r.id + '">borrar</a>' : '') + '</li>').join('');
     el.innerHTML = '<div class="row static" style="padding:0;border:0"><div class="t"><b>' + ppEsc(g.owner) + '</b><span>' + ppEsc(g.phone || 'Sin teléfono') + ' · ' + g.rows.length + (g.rows.length === 1 ? ' matafuego' : ' matafuegos') + '</span></div><span class="chip ' + chipCls + '">' + ppEsc(chipTxt) + '</span></div><ul>' + lis + '</ul><div class="ppacts"></div>';
     const acts = el.querySelector('.ppacts');
     const wa = phoneWA(g.phone);
@@ -1605,6 +1593,56 @@ $('pp-list').addEventListener('click', e => {
     prev = prev.filter(x => x.id !== p.id); queue({ t: 'pdel', id: p.id }); savePrev(); ppRenderList(); ppBadge();
   }
 });
+
+// dictado con el micrófono: mantené apretado y hablá; si al final decís «guardar», se guarda solo
+const PP_SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ppRec = null, ppHold = false, ppBase = '', ppWantSave = false;
+const PP_GUARDAR = /(?:^|[\s,.;])guard(?:a|ar|á|alo|ala)[\s.,;!¡?]*$/i;
+function ppSetText(txt) { $('pp-in').value = txt; ppRows = ppParse(txt); ppRenderRows(); }
+function ppMicUI(on) {
+  const b = $('pp-mic'); b.textContent = on ? '🎤 Escuchando… soltá para terminar' : '🎤 Mantené apretado y hablá';
+  b.style.background = on ? '#b42318' : ''; b.style.borderColor = on ? '#b42318' : '';
+}
+function ppDoSave() {
+  ppRows = ppParse($('pp-in').value); ppRenderRows();
+  if (!ppRows.length) { toast('No entendí ningún cliente. Probá de nuevo.'); return; }
+  if (!ppRowsValid()) { toast('Faltan datos (nombre o mes). Revisalos y tocá Guardar.'); return; }
+  ppSave();
+}
+function ppMicStart() {
+  if (!PP_SR) { toast('Este navegador no permite dictar desde la app. Usá el micrófono del teclado.'); return; }
+  if (ppRec) return;
+  const old = $('pp-in').value.trim(); let sep = ' ';
+  try { const l = ppParse(old).slice(-1)[0]; if (l && l.tel && !l.mesAuto) sep = '\n'; } catch (e) { /* se junta con espacio */ }
+  ppBase = old ? old + sep : ''; ppWantSave = false; ppHold = true;
+  const r = new PP_SR(); r.lang = 'es-AR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = ev => {
+    let s = ''; for (let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript + ' ';
+    s = s.replace(/\s+/g, ' ').trim();
+    if (PP_GUARDAR.test(s)) { s = s.replace(PP_GUARDAR, '').trim(); ppWantSave = true; ppSetText(ppBase + s); try { r.stop(); } catch (e) { /* ya parado */ } return; }
+    ppSetText(ppBase + s);
+  };
+  r.onerror = ev => {
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { ppHold = false; toast('Permití el micrófono para esta app en el navegador.'); }
+    else if (ev.error === 'network') { ppHold = false; toast('El dictado necesita internet.'); }
+  };
+  r.onend = () => {
+    ppRec = null;
+    const txt = $('pp-in').value.trim();
+    if (!ppWantSave && PP_GUARDAR.test(txt)) { ppWantSave = true; ppSetText(txt.replace(PP_GUARDAR, '').trim()); }
+    if (ppHold && !ppWantSave) { ppBase = $('pp-in').value.trim() ? $('pp-in').value.trim() + ' ' : ''; ppMicStart(); return; }   // el navegador cortó solo: sigue escuchando mientras apretás
+    ppMicUI(false);
+    if (ppWantSave) { ppWantSave = false; ppDoSave(); }
+  };
+  try { r.start(); ppRec = r; ppMicUI(true); } catch (e) { ppHold = false; ppRec = null; ppMicUI(false); }
+}
+function ppMicStop() { ppHold = false; if (ppRec) { try { ppRec.stop(); } catch (e) { /* ya parado */ } } else ppMicUI(false); }
+{
+  const mb = $('pp-mic');
+  mb.addEventListener('pointerdown', e => { e.preventDefault(); ppMicStart(); });
+  ['pointerup', 'pointercancel'].forEach(ev => mb.addEventListener(ev, ppMicStop));
+  mb.addEventListener('contextmenu', e => e.preventDefault());
+}
 
 /* ===== ventas ===== */
 let prods = lsGet('hab.prods', []);
